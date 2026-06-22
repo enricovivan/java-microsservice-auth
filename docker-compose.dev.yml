@@ -1,0 +1,32 @@
+version: '3.8'
+
+services:
+  # db postgres
+  postgres-db:
+    image: postgres:17-alpine
+    container_name: auth-postgres
+    environment:
+      POSTGRES_DB: auth_db
+      POSTGRES_USER: klin_auth_service
+      POSTGRES_PASSWORD: 123456789
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_dev_data:/var/lib/postgresql/data:z
+
+  # broker rabbitmq
+  rabbitmq-broker:
+    image: rabbitmq:4.0-management-alpine
+    container_name: auth-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: rabbit
+      RABBITMQ_DEFAULT_PASS: rabbit
+    ports:
+      - "5672:5672"   # Porta de comunicação AMQP (mensagens)
+      - "15672:15672" # Porta do painel web de gerenciamento
+    volumes:
+      - rabbitmq_dev_data:/var/lib/rabbitmq:z
+
+volumes:
+  pg_dev_data:
+  rabbitmq_dev_data:

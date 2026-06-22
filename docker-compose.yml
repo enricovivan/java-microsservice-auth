@@ -1,0 +1,65 @@
+version: '3.8'
+
+services:
+  # db postgres
+  postgres-db:
+    image: postgres:17-alpine
+    container_name: auth-postgres
+    environment:
+      POSTGRES_DB: auth_db
+      POSTGRES_USER: klin_auth_service
+      POSTGRES_PASSWORD: 123456789
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres_user -d auth_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # broker rabbitmq
+  rabbitmq-broker:
+    image: rabbitmq:4.0-management-alpine
+    container_name: auth-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: rabbit
+      RABBITMQ_DEFAULT_PASS: rabbit
+    ports:
+      - "5672:5672"   # Porta de comunicação AMQP (mensagens)
+      - "15672:15672" # Porta do painel web de gerenciamento
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD-SHELL", "rabbitmq-diagnostics -q check_running"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # o meu auth service
+  auth-service:
+    build: .
+    container_name: auth-service
+    ports:
+      - "8080:8080"
+    environment:
+      # mesma network, usa o nome do container no host
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres-db:5432/auth_db
+      - SPRING_DATASOURCE_USERNAME=klin_auth_service
+      - SPRING_DATASOURCE_PASSWORD=123456789
+      
+      # O host do RabbitMQ aponta para o serviço 'rabbitmq-broker'
+      - SPRING_RABBITMQ_HOST=rabbitmq-broker
+      - SPRING_RABBITMQ_PORT=5672
+      - SPRING_RABBITMQ_USERNAME=rabbit
+      - SPRING_RABBITMQ_PASSWORD=rabbit
+    depends_on:
+      postgres-db:
+        condition: service_healthy
+      rabbitmq-broker:
+        condition: service_healthy
+
+volumes:
+  pg_data:
+  rabbitmq_data:
